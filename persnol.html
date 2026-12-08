@@ -1,0 +1,394 @@
+
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Product Management System</title>
+
+<style>
+body {
+    font-family: Arial, sans-serif;
+    background: #f4f4f4;
+    padding: 20px;
+}
+
+.container {
+    max-width: 500px;
+    margin: auto;
+    background: white;
+    padding: 20px;
+    border-radius: 10px;
+}
+
+h2 { text-align: center; }
+
+input, textarea, select {
+    width: 100%;
+    padding: 11px;
+    margin: 7px 0;
+    box-sizing: border-box;
+}
+
+button {
+    padding: 10px 15px;
+    border: none;
+    border-radius: 5px;
+    cursor: pointer;
+    color: white;
+    background: #075e54;
+    margin: 4px;
+}
+
+.delete { background: #dc3545; }
+.edit { background: #007bff; }
+
+#productList {
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(200px, 1fr));
+    gap: 15px;
+    margin-top: 20px;
+}
+
+.product {
+    border: 1px solid #ddd;
+    padding: 12px;
+    border-radius: 8px;
+    overflow-wrap: anywhere;
+}
+
+.product img {
+    width: 100%;
+    height: 170px;
+    object-fit: contain;
+}
+
+#productSection {
+    display: none;
+}
+
+#searchBox {
+    margin-top: 15px;
+    border: 1px solid #aaa;
+    border-radius: 5px;
+}
+</style>
+</head>
+
+<body>
+
+<div class="container">
+
+<h2>Product Management System</h2>
+
+<h3>Add / Edit Product</h3>
+
+<input type="hidden" id="editId">
+
+<input type="text" id="name" placeholder="Product Name">
+
+<input type="number" id="price" placeholder="Product Price">
+
+<select id="category">
+    <option value="">Select Category</option>
+    <option value="Jewellery">Jewellery</option>
+    <option value="Clothing">Clothing</option>
+    <option value="Accessories">Accessories</option>
+    <option value="Other">Other</option>
+</select>
+
+<textarea id="description"
+placeholder="Product Description"></textarea>
+
+<label>Product save in:</label>
+<input type="file" id="image" accept="image/*">
+
+<button onclick="saveProduct()">Save Product</button>
+<button onclick="clearForm()">Clear</button>
+
+<hr>
+
+<button onclick="toggleProducts()" id="viewBtn">
+View Added Products
+</button>
+
+<div id="productSection">
+
+    <h3>All Added Products</h3>
+
+    <input
+        type="text"
+        id="searchBox"
+        placeholder="Search by product name or category..."
+        oninput="displayProducts()"
+    >
+
+    <div id="productList"></div>
+
+</div>
+
+</div>
+
+<script>
+
+// LOAD SAVED PRODUCTS
+
+let products = JSON.parse(
+    localStorage.getItem("products") || "[]"
+);
+
+
+// SAVE PRODUCT
+
+function saveProduct() {
+
+    const name = document.getElementById("name").value.trim();
+    const price = document.getElementById("price").value;
+    const category = document.getElementById("category").value;
+    const description = document.getElementById("description").value;
+    const file = document.getElementById("image").files[0];
+    const editId = document.getElementById("editId").value;
+
+    if (!name || price === "" || Number(price) <= 0 || !category) {
+        alert("Please enter valid product details!");
+        return;
+    }
+
+    function finishSave(imageData) {
+
+        if (editId) {
+
+            const index = products.findIndex(
+                p => p.id == Number(editId)
+            );
+
+            if (index !== -1) {
+                products[index] = {
+                    ...products[index],
+                    name,
+                    price,
+                    category,
+                    description,
+                    image: imageData || products[index].image
+                };
+            }
+
+            alert("Product Updated Successfully!");
+
+        } else {
+
+            products.push({
+                id: Date.now(),
+                name,
+                price,
+                category,
+                description,
+                image: imageData
+            });
+
+            alert("Product Added Successfully!");
+        }
+
+        try {
+
+            localStorage.setItem(
+                "products",
+                JSON.stringify(products)
+            );
+
+        } catch (error) {
+
+            alert("Storage full! Please use a smaller image.");
+            return;
+
+        }
+
+        clearForm();
+
+        if (document.getElementById("productSection").style.display === "block") {
+            displayProducts();
+        }
+    }
+
+    if (file) {
+
+        const reader = new FileReader();
+
+        reader.onload = function(e) {
+            finishSave(e.target.result);
+        };
+
+        reader.onerror = function() {
+            alert("Unable to read image!");
+        };
+
+        reader.readAsDataURL(file);
+
+    } else {
+
+        finishSave("");
+
+    }
+}
+
+
+// VIEW / HIDE PRODUCTS
+
+function toggleProducts() {
+
+    const section = document.getElementById("productSection");
+    const button = document.getElementById("viewBtn");
+
+    if (section.style.display === "none") {
+
+        section.style.display = "block";
+        button.innerText = "Hide Added Products";
+
+        displayProducts();
+
+    } else {
+
+        section.style.display = "none";
+        button.innerText = "View Added Products";
+
+    }
+
+}
+
+
+// DISPLAY AND SEARCH PRODUCTS
+
+function displayProducts() {
+
+    const list = document.getElementById("productList");
+
+    const search = document.getElementById("searchBox")
+        .value.trim().toLowerCase();
+
+    list.innerHTML = "";
+
+    const filteredProducts = products.filter(product => {
+
+        return (
+            String(product.name).toLowerCase().includes(search) ||
+            String(product.category).toLowerCase().includes(search) ||
+            String(product.description || "").toLowerCase().includes(search)
+        );
+
+    });
+
+    if (filteredProducts.length === 0) {
+
+        list.innerHTML = "<p>No matching products found.</p>";
+        return;
+
+    }
+
+    filteredProducts.forEach(product => {
+
+        list.innerHTML += `
+        <div class="product">
+
+            ${product.image ?
+            `<img src="${product.image}" alt="Product">` : ""}
+
+            <h3>${escapeHTML(product.name)}</h3>
+
+            <p>Price: ₹${escapeHTML(product.price)}</p>
+
+            <p>Category: ${escapeHTML(product.category)}</p>
+
+            <p>${escapeHTML(product.description || "")}</p>
+
+            <button class="edit"
+            onclick="editProduct(${product.id})">
+            Edit
+            </button>
+
+            <button class="delete"
+            onclick="deleteProduct(${product.id})">
+            Delete
+            </button>
+
+        </div>
+        `;
+
+    });
+
+}
+
+
+// EDIT PRODUCT
+
+function editProduct(id) {
+
+    const product = products.find(p => p.id == id);
+
+    if (!product) return;
+
+    document.getElementById("editId").value = product.id;
+    document.getElementById("name").value = product.name;
+    document.getElementById("price").value = product.price;
+    document.getElementById("category").value = product.category;
+    document.getElementById("description").value = product.description;
+
+    document.getElementById("image").value = "";
+
+    window.scrollTo(0, 0);
+}
+
+
+// DELETE PRODUCT
+
+function deleteProduct(id) {
+
+    if (confirm("Are you sure you want to delete this product?")) {
+
+        products = products.filter(p => p.id != id);
+
+        localStorage.setItem(
+            "products",
+            JSON.stringify(products)
+        );
+
+        displayProducts();
+
+        alert("Product Deleted Successfully!");
+
+    }
+
+}
+
+
+// CLEAR FORM
+
+function clearForm() {
+
+    document.getElementById("editId").value = "";
+    document.getElementById("name").value = "";
+    document.getElementById("price").value = "";
+    document.getElementById("category").value = "";
+    document.getElementById("description").value = "";
+    document.getElementById("image").value = "";
+
+}
+
+
+// ESCAPE HTML
+
+function escapeHTML(value) {
+
+    return String(value).replace(/[&<>"']/g, c => ({
+        '&': '&amp;',
+        '<': '&lt;',
+        '>': '&gt;',
+        '"': '&quot;',
+        "'": '&#39;'
+    })[c]);
+
+}
+
+</script>
+
+</body>
+</html>
