@@ -1,0 +1,581 @@
+
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Billing Management System</title>
+
+<style>
+* {
+    box-sizing: border-box;
+}
+
+body {
+    font-family: Arial, sans-serif;
+    background: #f2f4f7;
+    padding: 20px;
+}
+
+.container {
+    max-width: 850px;
+    margin: auto;
+    background: white;
+    padding: 25px;
+    border-radius: 10px;
+    box-shadow: 0 3px 12px #ccc;
+}
+
+h2, h3 {
+    text-align: center;
+    color: #222;
+}
+
+input, select {
+    width: 100%;
+    padding: 10px;
+    margin: 6px 0 12px;
+    border: 1px solid #ccc;
+    border-radius: 5px;
+}
+
+input[type="number"] {
+    -moz-appearance: textfield;
+    appearance: textfield;
+}
+
+input[type="number"]::-webkit-inner-spin-button,
+input[type="number"]::-webkit-outer-spin-button {
+    -webkit-appearance: none;
+    margin: 0;
+}
+
+.row {
+    display: grid;
+    grid-template-columns: 2fr 1fr 1fr 1fr;
+    gap: 8px;
+}
+
+button {
+    padding: 10px 15px;
+    border: none;
+    border-radius: 5px;
+    cursor: pointer;
+    margin: 5px 2px;
+    color: white;
+    background: #087b58;
+}
+
+.delete {
+    background: #dc3545;
+}
+
+.print {
+    background: #1769aa;
+}
+
+table {
+    width: 100%;
+    border-collapse: collapse;
+    margin-top: 15px;
+}
+
+th, td {
+    border: 1px solid #ccc;
+    padding: 10px;
+    text-align: center;
+}
+
+th {
+    background: #087b58;
+    color: white;
+}
+
+.total {
+    text-align: right;
+    font-size: 22px;
+    font-weight: bold;
+    margin-top: 20px;
+}
+
+.saved {
+    margin-top: 35px;
+}
+
+@media(max-width:600px) {
+    .row {
+        grid-template-columns: 1fr 1fr;
+    }
+
+    table {
+        font-size: 12px;
+    }
+
+    th, td {
+        padding: 6px;
+    }
+}
+
+@media print {
+    body {
+        background: white;
+        padding: 0;
+    }
+
+    .container {
+        box-shadow: none;
+    }
+
+    .no-print, .saved {
+        display: none !important;
+    }
+}
+</style>
+</head>
+
+<body>
+
+<div class="container">
+
+<h2>BILLING MANAGEMENT SYSTEM</h2>
+
+<div id="billArea">
+
+<h3>Customer Details</h3>
+
+<label>Person Name</label>
+<input type="text" id="person" placeholder="Enter customer name">
+
+<label>Bill Date</label>
+<input type="date" id="billDate">
+
+<h3>Product Details</h3>
+
+<div class="row no-print">
+
+    <select id="product" onchange="selectProduct()">
+        <option value="">Select Product</option>
+    </select>
+
+    <input type="number" id="quantity"
+    placeholder="Quantity" min="1">
+
+    <input type="number" id="rate"
+    placeholder="Rate" readonly>
+
+    <input type="text" id="amount"
+    placeholder="Amount" readonly>
+
+</div>
+
+<div class="no-print">
+    <button onclick="refreshCatalog()">Refresh Products</button>
+    <button onclick="addProduct()">Add Product</button>
+</div>
+
+<table>
+<thead>
+<tr>
+    <th>Product</th>
+    <th>Quantity</th>
+    <th>Rate</th>
+    <th>Amount</th>
+    <th class="no-print">Action</th>
+</tr>
+</thead>
+
+<tbody id="productList"></tbody>
+</table>
+
+<div class="total">
+    Grand Total: ₹<span id="grandTotal">0.00</span>
+</div>
+
+</div>
+
+<div class="no-print">
+
+    <button onclick="saveBill()">Save Bill</button>
+
+    <button class="print" onclick="window.print()">
+        Print Bill
+    </button>
+
+    <button class="delete" onclick="clearBill()">
+        Clear Bill
+    </button>
+
+</div>
+
+<div class="saved no-print">
+
+<h3>Saved Bills</h3>
+
+<table>
+<thead>
+<tr>
+    <th>Customer</th>
+    <th>Date</th>
+    <th>Total</th>
+    <th>Action</th>
+</tr>
+</thead>
+
+<tbody id="savedBills"></tbody>
+</table>
+
+</div>
+
+</div>
+
+<script>
+billItems = [];
+catalogProducts = [];
+function setTodayDate() {
+    today = new Date();
+    localDate = new Date(
+        today.getTime() - today.getTimezoneOffset() * 60000
+    ).toISOString().split("T")[0];
+
+    document.getElementById("billDate").value = localDate;
+}
+
+setTodayDate();
+function refreshCatalog() {
+
+    catalogProducts = JSON.parse(
+        localStorage.getItem("products") || "[]"
+    );
+
+    select = document.getElementById("product");
+    previousValue = select.value;
+
+    select.innerHTML = '<option value="">Select Product</option>';
+
+    catalogProducts.forEach(p => {
+
+        option = document.createElement("option");
+
+        option.value = p.id;
+        option.textContent =
+            p.name + " - ₹" + Number(p.price).toFixed(2);
+
+        select.appendChild(option);
+
+    });
+
+    if (catalogProducts.some(p => String(p.id) === previousValue)) {
+        select.value = previousValue;
+        selectProduct();
+    } else {
+        clearProductSelection();
+    }
+
+    if (catalogProducts.length === 0) {
+        select.innerHTML =
+            '<option value="">No products found - Add products first</option>';
+    }
+}
+window.addEventListener("storage", function(event) {
+
+    if (event.key === "products") {
+        refreshCatalog();
+    }
+
+});
+window.addEventListener("focus", refreshCatalog);
+function selectProduct() {
+
+    id = document.getElementById("product").value;
+    product = catalogProducts.find(
+        p => String(p.id) === id
+    );
+
+    if (!product) {
+        clearProductSelection();
+        return;
+    }
+
+    document.getElementById("rate").value =
+        Number(product.price).toFixed(2);
+
+    updateAmount();
+}
+function clearProductSelection() {
+
+    document.getElementById("product").value = "";
+    document.getElementById("rate").value = "";
+    document.getElementById("amount").value = "";
+
+}
+function updateAmount() {
+
+    quantity = Number(
+        document.getElementById("quantity").value
+    );
+
+    rate = Number(
+        document.getElementById("rate").value
+    );
+
+    document.getElementById("amount").value =
+        quantity > 0 &&
+        document.getElementById("rate").value !== ""
+        ? (quantity * rate).toFixed(2)
+        : "";
+
+}
+
+document.getElementById("quantity")
+.addEventListener("input", updateAmount);
+function addProduct() {
+    
+    id = document.getElementById("product").value;
+    quantityInput = document.getElementById("quantity");
+
+    quantity = Number(quantityInput.value);
+    product = catalogProducts.find(
+        p => String(p.id) === id
+    );
+
+    if (!product) {
+        alert("Please select a product from the product list!");
+        return;
+    }
+
+    if (
+        quantityInput.value === "" ||
+        quantity <= 0 ||
+        !Number.isInteger(quantity)
+    ) {
+        alert("Please enter a valid quantity!");
+        return;
+    }
+
+    rate = Number(product.price);
+    amount = quantity * rate;
+
+    billItems.push({
+
+        productId: product.id,
+        name: product.name,
+        quantity: quantity,
+        rate: rate,
+        amount: amount
+
+    });
+
+    displayProducts();
+
+    clearProductSelection();
+
+    quantityInput.value = "";
+
+}
+function displayProducts() {
+
+    html = "";
+    total = 0;
+
+    billItems.forEach((p, index) => {
+
+        total += Number(p.amount);
+
+        html += `
+        <tr>
+
+            <td>${escapeHTML(p.name)}</td>
+
+            <td>${p.quantity}</td>
+
+            <td>₹${Number(p.rate).toFixed(2)}</td>
+
+            <td>₹${Number(p.amount).toFixed(2)}</td>
+
+            <td class="no-print">
+
+                <button class="delete"
+                onclick="removeProduct(${index})">
+                Delete
+                </button>
+
+            </td>
+
+        </tr>`;
+
+    });
+
+    document.getElementById("productList").innerHTML =
+        html || '<tr><td colspan="5">No products added</td></tr>';
+
+    document.getElementById("grandTotal").innerText =
+        total.toFixed(2);
+
+}
+function escapeHTML(value) {
+
+    return String(value).replace(/[&<>"']/g, c => ({
+        "&": "&amp;",
+        "<": "&lt;",
+        ">": "&gt;",
+        '"': "&quot;",
+        "'": "&#39;"
+    })[c]);
+
+}
+function removeProduct(index) {
+
+    billItems.splice(index, 1);
+
+    displayProducts();
+
+}
+function saveBill() {
+    
+    person = document.getElementById("person").value.trim();
+    date = document.getElementById("billDate").value;
+
+    if (!person || billItems.length === 0) {
+
+        alert("Enter customer name and add products first!");
+
+        return;
+    }
+
+    bills = JSON.parse(
+        localStorage.getItem("bills") || "[]"
+    );
+
+    const bill = {
+
+        id: Date.now(),
+
+        person: person,
+
+        date: date,
+
+        products: [...billItems],
+
+        total: billItems.reduce(
+            (sum, p) => sum + Number(p.amount), 0
+        )
+
+    };
+
+    bills.push(bill);
+
+    localStorage.setItem("bills", JSON.stringify(bills));
+
+    alert("Bill Saved Successfully!");
+
+    clearBill();
+
+    displaySavedBills();
+
+}
+function displaySavedBills() {
+
+    bills = JSON.parse(
+        localStorage.getItem("bills") || "[]"
+    );
+
+    html = "";
+
+    bills.forEach(b => {
+
+        html += `
+        <tr>
+
+            <td>${escapeHTML(b.person)}</td>
+
+            <td>${escapeHTML(b.date)}</td>
+
+            <td>₹${Number(b.total).toFixed(2)}</td>
+
+            <td>
+
+                <button class="print"
+                onclick="viewBill(${b.id})">
+                View
+                </button>
+
+                <button class="delete"
+                onclick="deleteBill(${b.id})">
+                Delete
+                </button>
+
+            </td>
+
+        </tr>`;
+
+    });
+
+    document.getElementById("savedBills").innerHTML =
+        html || "<tr><td colspan='4'>No Saved Bills</td></tr>";
+
+}
+function deleteBill(id) {
+
+    if (!confirm("Delete this bill?")) return;
+
+    bills = JSON.parse(
+        localStorage.getItem("bills") || "[]"
+    );
+
+    bills = bills.filter(b => b.id !== id);
+
+    localStorage.setItem("bills", JSON.stringify(bills));
+
+    displaySavedBills();
+
+}
+function viewBill(id) {
+
+    bills = JSON.parse(
+        localStorage.getItem("bills") || "[]"
+    );
+
+    bill = bills.find(b => b.id === id);
+
+    if (!bill) return;
+
+    document.getElementById("person").value = bill.person;
+
+    document.getElementById("billDate").value = bill.date;
+
+    billItems = bill.products.map(p => ({...p}));
+
+    displayProducts();
+
+    window.scrollTo({
+        top: 0,
+        behavior: "smooth"
+    });
+
+}
+function clearBill() {
+
+    document.getElementById("person").value = "";
+
+    setTodayDate();
+
+    billItems = [];
+
+    clearProductSelection();
+
+    document.getElementById("quantity").value = "";
+
+    displayProducts();
+
+}
+
+refreshCatalog();
+
+displayProducts();
+
+displaySavedBills();
+
+</script>
+
+</body>
+</html>
